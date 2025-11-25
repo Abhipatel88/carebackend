@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Test Chrome Push Notifications - Care Capital</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Oxygen, Ubuntu, Cantarell, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 20px;
+      }
+
+      .container {
+        background: white;
+        border-radius: 20px;
+        padding: 40px;
+        max-width: 600px;
+        width: 100%;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      }
+
+      h1 {
+        color: #333;
+        margin-bottom: 10px;
+        font-size: 28px;
+      }
+
+      .subtitle {
+        color: #666;
+        margin-bottom: 30px;
+        font-size: 14px;
+      }
+
+      .status {
+        padding: 15px;
+        border-radius: 10px;
+        margin-bottom: 20px;
+        font-size: 14px;
+      }
+
+      .status.info {
+        background: #e3f2fd;
+        color: #1976d2;
+        border-left: 4px solid #1976d2;
+      }
+
+      .status.success {
+        background: #e8f5e9;
+        color: #388e3c;
+        border-left: 4px solid #388e3c;
+      }
+
+      .status.error {
+        background: #ffebee;
+        color: #d32f2f;
+        border-left: 4px solid #d32f2f;
+      }
+
+      .status.warning {
+        background: #fff3e0;
+        color: #f57c00;
+        border-left: 4px solid #f57c00;
+      }
+
+      button {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 15px 30px;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        width: 100%;
+        margin-bottom: 10px;
+        transition: transform 0.2s, box-shadow 0.2s;
+      }
+
+      button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+      }
+
+      button:active {
+        transform: translateY(0);
+      }
+
+      button:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      .info-box {
+        background: #f5f5f5;
+        padding: 15px;
+        border-radius: 10px;
+        margin-top: 20px;
+        font-size: 13px;
+        color: #666;
+      }
+
+      .info-box code {
+        background: #e0e0e0;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-family: "Courier New", monospace;
+      }
+
+      .log {
+        background: #1e1e1e;
+        color: #d4d4d4;
+        padding: 15px;
+        border-radius: 10px;
+        margin-top: 20px;
+        font-family: "Courier New", monospace;
+        font-size: 12px;
+        max-height: 200px;
+        overflow-y: auto;
+      }
+
+      .log-entry {
+        margin-bottom: 5px;
+      }
+
+      .log-entry.success {
+        color: #4ec9b0;
+      }
+
+      .log-entry.error {
+        color: #f48771;
+      }
+
+      .log-entry.info {
+        color: #569cd6;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🔔 Chrome Push Notifications</h1>
+      <p class="subtitle">Test page for Care Capital notifications</p>
+
+      <div id="status" class="status info">
+        <strong>Status:</strong> Ready to register
+      </div>
+
+      <button id="registerBtn" onclick="registerPushNotifications()">
+        📱 Register for Push Notifications
+      </button>
+
+      <button
+        id="unregisterBtn"
+        onclick="unregisterPushNotifications()"
+        disabled
+      >
+        🚫 Unregister Push Notifications
+      </button>
+
+      <button id="testBtn" onclick="testNotification()" disabled>
+        🧪 Send Test Notification
+      </button>
+
+      <div class="info-box">
+        <strong>Server URL:</strong>
+        <code id="serverUrl">http://localhost:1001</code><br />
+        <strong>Browser Support:</strong>
+        <span id="browserSupport">Checking...</span><br />
+        <strong>Permission:</strong>
+        <span id="permissionStatus">Checking...</span><br />
+        <strong>Service Worker:</strong> <span id="swStatus">Checking...</span>
+      </div>
+
+      <div id="log" class="log" style="display: none">
+        <div class="log-entry info">Console log will appear here...</div>
+      </div>
+    </div>
+
+    <script>
+      const SERVER_URL = "http://localhost:1001";
+      let currentSubscription = null;
+
+      // Check browser support and status on load
+      window.addEventListener("load", async () => {
+        checkBrowserSupport();
+        await checkPermission();
+        await checkServiceWorker();
+        await checkExistingSubscription();
+      });
+
+      function log(message, type = "info") {
+        const logDiv = document.getElementById("log");
+        logDiv.style.display = "block";
+        const entry = document.createElement("div");
+        entry.className = `log-entry ${type}`;
+        entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+        logDiv.appendChild(entry);
+        logDiv.scrollTop = logDiv.scrollHeight;
+        console.log(message);
+      }
+
+      function updateStatus(message, type = "info") {
+        const statusDiv = document.getElementById("status");
+        statusDiv.className = `status ${type}`;
+        statusDiv.innerHTML = `<strong>Status:</strong> ${message}`;
+      }
+
+      function checkBrowserSupport() {
+        const supported =
+          "Notification" in window &&
+          "serviceWorker" in navigator &&
+          "PushManager" in window;
+        document.getElementById("browserSupport").textContent = supported
+          ? "✅ Supported"
+          : "❌ Not Supported";
+        if (!supported) {
+          updateStatus(
+            "Your browser does not support push notifications",
+            "error"
+          );
+        }
+      }
+
+      async function checkPermission() {
+        if ("Notification" in window) {
+          const permission = Notification.permission;
+          const statusEl = document.getElementById("permissionStatus");
+          if (permission === "granted") {
+            statusEl.textContent = "✅ Granted";
+            statusEl.style.color = "#388e3c";
+          } else if (permission === "denied") {
+            statusEl.textContent = "❌ Denied";
+            statusEl.style.color = "#d32f2f";
+          } else {
+            statusEl.textContent = "⏳ Default (Not requested)";
+            statusEl.style.color = "#f57c00";
+          }
+        }
+      }
+
+      async function checkServiceWorker() {
+        try {
+          if ("serviceWorker" in navigator) {
+            const registration = await navigator.serviceWorker.ready;
+            document.getElementById("swStatus").textContent = "✅ Registered";
+            document.getElementById("swStatus").style.color = "#388e3c";
+            return registration;
+          } else {
+            document.getElementById("swStatus").textContent =
+              "❌ Not Supported";
+            document.getElementById("swStatus").style.color = "#d32f2f";
+            return null;
+          }
+        } catch (error) {
+          document.getElementById("swStatus").textContent = "❌ Error";
+          document.getElementById("swStatus").style.color = "#d32f2f";
+          log(`Service Worker error: ${error.message}`, "error");
+          return null;
+        }
+      }
+
+      async function checkExistingSubscription() {
+        try {
+          const registration = await navigator.serviceWorker.ready;
+          const subscription = await registration.pushManager.getSubscription();
+          if (subscription) {
+            currentSubscription = subscription;
+            document.getElementById("registerBtn").disabled = true;
+            document.getElementById("unregisterBtn").disabled = false;
+            document.getElementById("testBtn").disabled = false;
+            updateStatus(
+              "Already registered for push notifications",
+              "success"
+            );
+            log("Found existing subscription", "success");
+          }
+        } catch (error) {
+          log(`Error checking subscription: ${error.message}`, "error");
+        }
+      }
+
+      // Helper function to convert VAPID key
+      function urlBase64ToUint8Array(base64String) {
+        const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding)
+          .replace(/\-/g, "+")
+          .replace(/_/g, "/");
+
+        const rawData = window.atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+
+        for (let i = 0; i < rawData.length; ++i) {
+          outputArray[i] = rawData.charCodeAt(i);
+        }
+        return outputArray;
+      }
+
+      async function registerPushNotifications() {
+        try {
+          updateStatus("Registering...", "info");
+          log("Starting registration process...", "info");
+
+          // Check browser support
+          if (!("Notification" in window)) {
+            throw new Error("This browser does not support notifications");
+          }
+
+          // Request permission
+          let permission = Notification.permission;
+          if (permission === "default") {
+            log("Requesting notification permission...", "info");
+            permission = await Notification.requestPermission();
+            await checkPermission();
+          }
+
+          if (permission !== "granted") {
+            throw new Error("Notification permission denied");
+          }
+
+          log("Permission granted", "success");
+
+          // Register service worker
+          log("Registering service worker...", "info");
+          const registration = await navigator.serviceWorker.register("/sw.js");
+          log("Service Worker registered", "success");
+
+          // Wait for service worker to be ready
+          await navigator.serviceWorker.ready;
+          log("Service Worker ready", "success");
+
+          // Get VAPID public key from server
+          log("Fetching VAPID public key...", "info");
+          const response = await fetch(`${SERVER_URL}/api/vapid-public-key`);
+          const { publicKey } = await response.json();
+          log("VAPID key received", "success");
+
+          // Subscribe to push notifications
+          log("Subscribing to push notifications...", "info");
+          const subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey),
+          });
+
+          log("Push subscription created", "success");
+
+          // Send subscription to server
+          log("Sending subscription to server...", "info");
+          const subscribeResponse = await fetch(`${SERVER_URL}/api/subscribe`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              endpoint: subscription.endpoint,
+              keys: {
+                p256dh: btoa(
+                  String.fromCharCode.apply(
+                    null,
+                    new Uint8Array(subscription.getKey("p256dh"))
+                  )
+                ),
+                auth: btoa(
+                  String.fromCharCode.apply(
+                    null,
+                    new Uint8Array(subscription.getKey("auth"))
+                  )
+                ),
+              },
+              device_info: {
+                userAgent: navigator.userAgent,
+                platform: navigator.platform,
+              },
+            }),
+          });
+
+          const result = await subscribeResponse.json();
+          if (result.success) {
+            currentSubscription = subscription;
+            document.getElementById("registerBtn").disabled = true;
+            document.getElementById("unregisterBtn").disabled = false;
+            document.getElementById("testBtn").disabled = false;
+            updateStatus(
+              "✅ Successfully registered for push notifications!",
+              "success"
+            );
+            log("Registration successful!", "success");
+            log(
+              `Total subscriptions: ${result.totalSubscriptions || 0}`,
+              "info"
+            );
+          } else {
+            throw new Error(result.error || "Failed to register");
+          }
+        } catch (error) {
+          updateStatus(`❌ Error: ${error.message}`, "error");
+          log(`Registration failed: ${error.message}`, "error");
+        }
+      }
+
+      async function unregisterPushNotifications() {
+        try {
+          updateStatus("Unregistering...", "info");
+          log("Unregistering push notifications...", "info");
+
+          if (currentSubscription) {
+            await currentSubscription.unsubscribe();
+
+            // Notify server
+            await fetch(`${SERVER_URL}/api/unsubscribe`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                endpoint: currentSubscription.endpoint,
+              }),
+            });
+
+            currentSubscription = null;
+            document.getElementById("registerBtn").disabled = false;
+            document.getElementById("unregisterBtn").disabled = true;
+            document.getElementById("testBtn").disabled = true;
+            updateStatus("Successfully unregistered", "success");
+            log("Unregistration successful", "success");
+          }
+        } catch (error) {
+          updateStatus(`❌ Error: ${error.message}`, "error");
+          log(`Unregistration failed: ${error.message}`, "error");
+        }
+      }
+
+      async function testNotification() {
+        try {
+          updateStatus("Sending test notification...", "info");
+          log("Sending test notification request...", "info");
+
+          const response = await fetch(
+            `${SERVER_URL}/send-admin-chrome-notification`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                title: "🧪 Test Notification",
+                body: "This is a test notification from Care Capital!",
+                investmentCode: "TEST-001",
+                clientName: "Test User",
+                remainingPayments: 4,
+                notificationType: "test",
+              }),
+            }
+          );
+
+          const result = await response.json();
+          if (result.success) {
+            updateStatus("✅ Test notification sent!", "success");
+            log("Test notification sent successfully", "success");
+            log(`Web Push sent: ${result.web_push_sent || 0}`, "info");
+            log(
+              `Web Push failed: ${result.web_push_failed || 0}`,
+              result.web_push_failed > 0 ? "error" : "info"
+            );
+          } else {
+            throw new Error(result.error || "Failed to send notification");
+          }
+        } catch (error) {
+          updateStatus(`❌ Error: ${error.message}`, "error");
+          log(`Test notification failed: ${error.message}`, "error");
+        }
+      }
+    </script>
+  </body>
+</html>

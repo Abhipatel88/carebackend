@@ -5,7 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "start:prod": "node dist/server.js",
+    "dev": "nodemon server.js",
+    "build": "npm ci && node build.js && node -c dist/server.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.38.0",
